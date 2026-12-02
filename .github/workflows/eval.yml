@@ -78,6 +78,11 @@ jobs:
       - name: Run the eval suite
         run: uv run python -m winchat_api.evals.run --json eval-report.json
 
+      # Also in the log, so the numbers can be read without downloading the artifact.
+      - name: Print the report
+        if: always()
+        run: test -f eval-report.json && cat eval-report.json || echo "no report was written"
+
       - name: Publish the report
         if: always()
         uses: actions/upload-artifact@v7
