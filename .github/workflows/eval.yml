@@ -70,6 +70,11 @@ jobs:
 
       - run: uv sync --locked
 
+      # Fails in seconds, with the list Groq actually serves, when a model has been retired.
+      # Without it a retirement surfaces as a 404 on the first case.
+      - name: Check the configured models are served
+        run: uv run python -m winchat_api.llm.check
+
       - name: Run the eval suite
         run: uv run python -m winchat_api.evals.run --json eval-report.json
 

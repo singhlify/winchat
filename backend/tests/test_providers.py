@@ -10,7 +10,8 @@ from winchat_api.embeddings.cohere_provider import CohereEmbeddingProvider
 from winchat_api.embeddings.ollama_provider import OllamaEmbeddingProvider
 from winchat_api.embeddings.registry import _BUILDERS as EMBEDDING_BUILDERS
 from winchat_api.llm.base import ProviderError
-from winchat_api.llm.groq_provider import GroqChatProvider
+from winchat_api.llm.check import configured_models
+from winchat_api.llm.groq_provider import GroqChatProvider, reasoning_params
 from winchat_api.llm.registry import _BUILDERS as LLM_BUILDERS
 
 
@@ -83,7 +84,29 @@ async def test_unreachable_ollama_raises_embedding_error():
 
 def test_groq_provider_refuses_to_start_without_a_key():
     with pytest.raises(ProviderError, match="GROQ_API_KEY"):
-        GroqChatProvider(api_key="", model="qwen/qwen3.6-27b")
+        GroqChatProvider(api_key="", model="openai/gpt-oss-120b")
+
+
+def test_reasoning_controls_match_the_model_family():
+    """gpt-oss rejects reasoning_format, so sending Qwen's parameter to it is a 400."""
+    assert reasoning_params("openai/gpt-oss-120b") == {"include_reasoning": False}
+    assert reasoning_params("qwen/qwen3.8-27b") == {"reasoning_format": "hidden"}
+    assert reasoning_params("llama-3.3-70b-versatile") == {}
+
+
+def test_model_check_covers_every_configured_role():
+    roles = configured_models()
+    assert "LLM_MODEL" in roles["openai/gpt-oss-120b"]
+    assert "EVAL_MODEL" in roles["openai/gpt-oss-120b"]
+    assert "EVAL_JUDGE_MODEL" in roles["qwen/qwen3.8-27b"]
+
+
+def test_judge_is_a_different_family_from_the_generator():
+    from winchat_api.config import get_settings
+
+    settings = get_settings()
+    family = lambda model: model.split("/")[0]  # noqa: E731
+    assert family(settings.eval_judge_model) != family(settings.eval_model)
 
 
 def test_registries_expose_the_documented_defaults():
