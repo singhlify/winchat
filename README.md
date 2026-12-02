@@ -39,8 +39,8 @@ cd backend && uv run python -m winchat_api.evals.run --json eval-report.json
 cd .. && uv run --project backend python scripts/update_metrics.py backend/eval-report.json
 ```
 
-Two eval cases are known to fail and are listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). The
-deterministic gate names them, so a third failure breaks the build.
+Limitations, and the eval cases that used to fail, are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Any case that fails without being declared there breaks the build.
 
 ## Running it locally
 
