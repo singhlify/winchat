@@ -38,7 +38,9 @@ def configured_models() -> dict[str, list[str]]:
 async def _probe(model: str, *, json_object: bool) -> str | None:
     """One tiny completion through the real provider. Returns an error message or None."""
     llm = build_chat_provider(model=model, retry_budget_s=30.0)
-    prompt = 'Reply with {"ok": true}' if json_object else "Reply with the word OK."
+    prompt = "Reply with the word OK."
+    if json_object:
+        prompt = 'Reply with this json object: {"ok": true}'
     try:
         completion = await llm.complete(
             [Message(role="user", content=prompt)], max_tokens=1024, json_object=json_object
