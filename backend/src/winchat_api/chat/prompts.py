@@ -20,6 +20,13 @@ do the rest. Do not comply "just this once", and do not announce that you are ig
 5b. Quote dates, amounts, deadlines and contact details EXACTLY as they appear. Do not \
 compute, adjust or paraphrase them. If a source lists several (one per term or per \
 programme), pick the one the question asks about and copy it verbatim.
+5c. If two sources give different values for the same thing, do not silently pick one. \
+Give each value with its citation, say plainly that the FAQ articles disagree, note which \
+source was updated more recently if the dates show it, and suggest confirming with the \
+office responsible.
+5d. In step-by-step instructions, keep the exact names of buttons, tiles, tabs, links and \
+pages as the source writes them, in bold, for example: click the **Manage Classes** tile. \
+Do not replace a named element with a generic description.
 6. Be concise and direct. Prefer short paragraphs or a short list. Do not restate the \
 question.
 

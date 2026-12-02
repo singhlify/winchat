@@ -11,6 +11,7 @@ from winchat_api.retrieval.models import RetrievedChunk
 
 _DENSE_SQL = """
     select c.id, c.a_id, c.content, a.question, a.url,
+           to_char(a.lastmod, 'YYYY-MM-DD') as lastmod,
            1 - (c.embedding <=> $1) as score
     from faq_chunks c
     join faq_answers a on a.a_id = c.a_id
@@ -26,6 +27,7 @@ _LEXICAL_SQL = """
         select replace(plainto_tsquery('english', $1)::text, '&', '|')::tsquery as query
     )
     select c.id, c.a_id, c.content, a.question, a.url,
+           to_char(a.lastmod, 'YYYY-MM-DD') as lastmod,
            ts_rank_cd(to_tsvector('english', c.context_text), parsed.query) as score
     from faq_chunks c
     join faq_answers a on a.a_id = c.a_id,
@@ -45,6 +47,7 @@ def _to_chunks(rows, stage: str) -> list[RetrievedChunk]:
             question=row["question"],
             content=row["content"],
             url=row["url"],
+            lastmod=row["lastmod"],
             scores={stage: float(row["score"])},
         )
         for row in rows
