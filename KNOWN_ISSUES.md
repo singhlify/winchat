@@ -11,8 +11,8 @@ run several times, and the gate checks the measured rate against the band. Scori
 would report the sample rather than the defect, which is exactly how g004 briefly appeared
 to be fixed. Never close one of these on a single run.
 
-The list is currently empty of failing eval cases. Two used to be here and were closed in
-December 2026 after the move to `openai/gpt-oss-120b`; see "Resolved" at the end.
+One eval case currently fails and is declared: issue 7. Two others were closed in December
+2026 after the move to `openai/gpt-oss-120b`; see "Resolved" at the end.
 
 ## 1. Single corpus, single institution
 
@@ -71,6 +71,21 @@ way exits non-zero and reads as a quality regression rather than an infrastructu
 Anyone acting on a red eval job should confirm the failure is a scored case before treating
 it as one. A single retry is not a fix and has not been added, because retrying an
 undiagnosed connection fault would hide the frequency that would tell us what it is.
+
+## 7. "Applied to graduate" is read as a graduate-program application (eval case `g008`)
+
+Question: "I applied to graduate but changed my mind. How do I cancel it?" At UWindsor
+"apply to graduate" means applying for graduation, and article 308, which covers cancelling
+that application and gives a number to call, is retrieved first. The model reads
+"graduate" as a noun instead, answers with the steps from the article on withdrawing an
+admission application, and drops the phone number. Failed all 4 runs on
+`openai/gpt-oss-120b`, including after two prompt rules aimed at it: one telling the model
+to answer the reading the top-ranked source covers, one forbidding it from applying a
+source's steps to a situation the source does not describe.
+
+Retrieval is right and the answer is wrong, so this is a generation defect. The next
+candidate fix is institutional vocabulary in the prompt (this corpus's meaning of "apply to
+graduate"), which has to be weighed against making the prompt corpus-specific.
 
 ## Resolved
 

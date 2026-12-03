@@ -30,6 +30,11 @@ on:
   schedule:
     - cron: "0 7 * * 1" # Mondays, to catch drift from corpus refreshes
   workflow_dispatch:
+    inputs:
+      tier1:
+        description: "Deterministic checks only, no judge (does not spend the judge's daily quota)"
+        type: boolean
+        default: false
 
 concurrency:
   group: eval-${{ github.ref }}
@@ -84,7 +89,7 @@ jobs:
         run: uv run python -m winchat_api.llm.check
 
       - name: Run the eval suite
-        run: uv run python -m winchat_api.evals.run --json eval-report.json
+        run: uv run python -m winchat_api.evals.run --json eval-report.json ${{ inputs.tier1 && '--tier1' || '' }}
 
       # Also in the log, so the numbers can be read without downloading the artifact.
       - name: Print the report
