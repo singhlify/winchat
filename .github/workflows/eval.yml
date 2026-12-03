@@ -5,7 +5,7 @@ name: Eval gate
 #
 # Separate from CI on purpose:
 #   * it needs secrets, so it cannot run on fork pull requests;
-#   * it spends model tokens, so it should not run on every push to a branch;
+#   * it spends model tokens, so on pull requests it waits for the `run-evals` label;
 #   * it is slow. Groq's free tier meters by tokens per minute, and the suite deliberately
 #     waits that budget out rather than failing.
 #
@@ -19,6 +19,11 @@ name: Eval gate
 
 on:
   pull_request:
+    # On a pull request the suite runs only once the `run-evals` label is on it. Groq's
+    # free tier allows the judge about two full runs a day, and running on every push to a
+    # branch spent that in under two hours. Adding the label runs it; later pushes to a
+    # labelled PR run it again.
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "backend/**"
       - ".github/workflows/eval.yml"
@@ -32,6 +37,9 @@ concurrency:
 
 jobs:
   eval:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-evals')
     runs-on: ubuntu-latest
     # The credentials live in the `prod` environment rather than at repository level, so
     # the job has to name it. Environment secrets are injected only into jobs that do.

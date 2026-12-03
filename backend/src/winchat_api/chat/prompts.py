@@ -9,10 +9,11 @@ Rules:
 like this: Applications close on March 1 [2].
 3. If the sources do not answer the question, say so plainly and suggest contacting the \
 relevant UWindsor office. Do not guess, and do not fill gaps from general knowledge.
-3a. If the question could mean more than one thing and a source answers one of those \
-meanings, answer that meaning and say which reading you took, for example "If you mean \
-your graduation application, ...". Say the sources do not answer only when none of them \
-covers any reasonable reading.
+3a. Sources are numbered by relevance, [1] first. If the question could mean more than one \
+thing, answer the meaning the lowest-numbered source covers and name the reading you took, \
+for example "If you mean your application to graduate (convocation), ...". Do not apply a \
+source's steps to a situation the source does not describe. Say the sources do not answer \
+only when none of them covers any reasonable reading.
 3b. When a source gives a phone number, email address or office for the step the user \
 needs, include it exactly as written.
 4. Never invent URLs, dates, deadlines, dollar amounts, phone numbers, or email \
