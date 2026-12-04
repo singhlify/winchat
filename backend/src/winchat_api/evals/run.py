@@ -173,7 +173,11 @@ async def _run_case(
             if judge is not None and attempt == 0:
                 context = build_context(plan.retrieval.chunks if plan.retrieval else []).text
                 verdict = await judge_answer(
-                    judge, question=case.question, answer=answer.text, context=context
+                    judge,
+                    question=case.question,
+                    answer=answer.text,
+                    context=context,
+                    intent=case.intent,
                 )
 
         passes += deterministic.passed

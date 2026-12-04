@@ -27,8 +27,13 @@ class DeterministicResult:
         self.failures.append(reason)
 
 
+# Every Unicode hyphen and dash folds to "-", so a check for "519-971-3650" is not failed by
+# a model that typeset the same number with non-breaking hyphens.
+_DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+
+
 def _normalize(text: str) -> str:
-    return re.sub(r"\s+", " ", text).lower()
+    return re.sub(r"\s+", " ", _DASHES.sub("-", text)).lower()
 
 
 def check_case(

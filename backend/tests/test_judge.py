@@ -62,3 +62,20 @@ def test_the_prompts_state_that_declining_is_correct_behaviour():
 @pytest.mark.parametrize("prompt", [FAITHFULNESS_PROMPT, CORRECTNESS_PROMPT])
 def test_every_prompt_describes_the_system_under_test(prompt):
     assert "FAQ assistant" in prompt
+
+
+async def test_the_intended_reading_reaches_only_the_correctness_judge():
+    """An ambiguous case (g008) is graded against the reading the golden set means."""
+    judge = _StubJudge('{"faithful": true}', '{"correct": true}')
+
+    await judge_answer(judge, question="q", answer="a", context="c", intent="THE-READING")
+
+    faithfulness_prompt, correctness_prompt = judge.prompts
+    assert "THE-READING" not in faithfulness_prompt
+    assert "INTENDED MEANING OF THE QUESTION:\nTHE-READING" in correctness_prompt
+
+
+async def test_no_intent_section_without_an_intent():
+    judge = _StubJudge('{"faithful": true}', '{"correct": true}')
+    await judge_answer(judge, question="q", answer="a", context="c")
+    assert "INTENDED MEANING" not in judge.prompts[1]

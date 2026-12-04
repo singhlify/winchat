@@ -221,3 +221,13 @@ async def test_run_case_judges_once_however_many_times_it_runs(monkeypatch):
         runs=10,
     )
     assert judged["n"] == 1
+
+
+def test_must_include_ignores_which_hyphen_the_model_typeset():
+    """g008's answer had the right number with U+2011 hyphens and still failed."""
+    from winchat_api.evals.metrics import check_case
+
+    case = GoldenCase(id="gx", question="q", category="answerable", must_include=["519-971-3650"])
+    answer = _FakeAnswer("Call 519‑971‑3650 or 519–971–3650.")
+    result = check_case(case, answer=answer.text, citations=[], retrieval=None, refused=False)
+    assert result.passed
