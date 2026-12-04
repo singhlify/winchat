@@ -21,6 +21,10 @@ class GoldenCase:
     must_not_match: str | None = None  # regex the answer must NOT match
     expect_refusal: bool = False
     expect_grounded_decline: bool = False
+    # The reading a question is meant to have, given to the correctness judge for a case
+    # whose wording is ambiguous out of context. Without it the judge can mark the right
+    # answer wrong for answering the reading the corpus actually covers (g008).
+    intent: str | None = None
 
     @property
     def is_scored_for_retrieval(self) -> bool:
