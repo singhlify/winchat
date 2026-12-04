@@ -50,3 +50,29 @@ async def test_a_daily_limit_fails_at_once_instead_of_burning_the_budget(monkeyp
         await retry.with_rate_limit_retry(call, budget_s=60.0)
     assert calls == 1
     assert slept == []
+
+
+async def test_a_daily_quota_is_not_waited_out_even_inside_the_budget(monkeypatch):
+    """Eval run 47304560487 waited out 12-minute TPD waits until the job timed out."""
+    slept: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    monkeypatch.setattr(retry.asyncio, "sleep", fake_sleep)
+    calls = 0
+
+    async def call():
+        nonlocal calls
+        calls += 1
+        raise _rate_limit("Rate limit reached on tokens per day (TPD). Please try again in 12m44s.")
+
+    with pytest.raises(RateLimitError):
+        await retry.with_rate_limit_retry(call, budget_s=900.0)
+    assert calls == 1
+    assert slept == []
+
+
+def test_a_per_minute_limit_is_still_retryable():
+    error = _rate_limit("Rate limit reached on tokens per minute (TPM). Please try again in 7s.")
+    assert not retry.is_daily_quota(error)
