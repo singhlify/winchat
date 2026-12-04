@@ -40,6 +40,12 @@ def suggested_delay(error: RateLimitError) -> float | None:
     return None
 
 
+def is_daily_quota(error: RateLimitError) -> bool:
+    """Groq names the exhausted limit: "tokens per day (TPD)" or "requests per day (RPD)"."""
+    text = str(error).lower()
+    return "per day" in text or "(tpd)" in text or "(rpd)" in text
+
+
 async def with_rate_limit_retry[T](
     call: Callable[[], Awaitable[T]], *, budget_s: float = 20.0, label: str = "call"
 ) -> T:
@@ -55,6 +61,12 @@ async def with_rate_limit_retry[T](
         try:
             return await call()
         except RateLimitError as exc:
+            # A daily quota does not come back within a run. Waiting out "try again in 12m"
+            # buys one call, the next call hits the same wall, and an eval spends its whole
+            # timeout that way. Fail at once and let the caller report it.
+            if is_daily_quota(exc):
+                logger.warning("%s hit a daily token quota, not retrying", label)
+                raise
             # Jitter matters: without it every concurrent worker wakes at the same instant
             # and re-exhausts the budget together.
             # A wait longer than what is left of the budget fails now rather than retrying
