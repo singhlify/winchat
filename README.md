@@ -29,7 +29,17 @@ Deployed on Render and Vercel.
 ## Results
 
 <!-- BEGIN GENERATED METRICS -->
-Not yet generated. Run the commands below.
+Generated 2026-12-05 against model `openai/gpt-oss-120b`, judged by `qwen/qwen3.8-27b`.
+
+| metric | estimate | passed/total | 95% interval |
+|---|---|---|---|
+| retrieval recall | 100.0% | 18/18 | 82.4% to 100.0% |
+| deterministic checks | 100.0% | 26/26 | 87.1% to 100.0% |
+| refusal accuracy | 100.0% | 5/5 | 56.6% to 100.0% |
+| faithfulness | 100.0% | 26/26 | 87.1% to 100.0% |
+| correctness | 100.0% | 26/26 | 87.1% to 100.0% |
+
+The graded set is 26 hand-written cases. At this sample size the 95% intervals above span several percentage points, and a single case moves a metric by roughly 3.8%. Per-category figures are in [docs/eval-report.md](docs/eval-report.md).
 <!-- END GENERATED METRICS -->
 
 Regenerate after any change that could move the numbers:
