@@ -87,18 +87,10 @@ class KnownFailure:
 # The gate requires reality to match these declarations exactly, so a new failure, a fixed
 # one, and a flaky one drifting out of its band all break the build.
 KNOWN_DETERMINISTIC_FAILURES: dict[str, KnownFailure] = {
-    # Measuring the vocabulary rule (prompt rule 3c): a full-width band only records the
-    # pass rate over five runs. Narrow it, or remove the entry, once the rate is known.
-    "g008": KnownFailure(
-        "Reads 'applied to graduate' as a graduate-program application. Under measurement "
-        "after prompt rule 3c. KNOWN_ISSUES.md, issue 7.",
-        runs=5,
-        min_rate=0.0,
-        max_rate=1.0,
-    ),
-    # g004 (conflicting graduate deadlines) and g005 (dropped UI element name) were declared
-    # here until 2026-12. Both passed every run against openai/gpt-oss-120b once the prompt
-    # surfaced conflicts and kept named elements: g004 10 of 10 in each of two runs.
+    # g004 (conflicting graduate deadlines), g005 (dropped UI element name) and g008
+    # ("applied to graduate" misread) were declared here until 2026-12. All three pass every
+    # run against openai/gpt-oss-120b: g004 10 of 10 in each of two runs, g008 10 of 10 after
+    # prompt rule 3c. See "Resolved" in KNOWN_ISSUES.md.
 }
 
 

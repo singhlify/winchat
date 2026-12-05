@@ -11,8 +11,8 @@ run several times, and the gate checks the measured rate against the band. Scori
 would report the sample rather than the defect, which is exactly how g004 briefly appeared
 to be fixed. Never close one of these on a single run.
 
-One eval case currently fails and is declared: issue 7. Two others were closed in December
-2026 after the move to `openai/gpt-oss-120b`; see "Resolved" at the end.
+No eval case currently fails. Three were declared here and closed in December 2026 after
+the move to `openai/gpt-oss-120b`; see "Resolved" at the end.
 
 ## 1. Single corpus, single institution
 
@@ -72,21 +72,6 @@ Anyone acting on a red eval job should confirm the failure is a scored case befo
 it as one. A single retry is not a fix and has not been added, because retrying an
 undiagnosed connection fault would hide the frequency that would tell us what it is.
 
-## 7. "Applied to graduate" is read as a graduate-program application (eval case `g008`)
-
-Question: "I applied to graduate but changed my mind. How do I cancel it?" At UWindsor
-"apply to graduate" means applying for graduation, and article 308, which covers cancelling
-that application and gives a number to call, is retrieved first. The model reads
-"graduate" as a noun instead, answers with the steps from the article on withdrawing an
-admission application, and drops the phone number. Failed all 4 runs on
-`openai/gpt-oss-120b`, including after two prompt rules aimed at it: one telling the model
-to answer the reading the top-ranked source covers, one forbidding it from applying a
-source's steps to a situation the source does not describe.
-
-Retrieval is right and the answer is wrong, so this is a generation defect. The next
-candidate fix is institutional vocabulary in the prompt (this corpus's meaning of "apply to
-graduate"), which has to be weighed against making the prompt corpus-specific.
-
 ## Resolved
 
 ### A. The corpus contradicts itself on graduate document deadlines (eval case `g004`)
@@ -103,3 +88,15 @@ eval runs. The contradiction in the corpus itself is unchanged and is tracked as
 The answer said "Class Search and Enroll tab" where article 49 says "click on the **Manage
 Classes** tile". A prompt rule now requires button, tile and page names to be kept exactly
 as written. It passed on every run since.
+
+### C. "Applied to graduate" was read as a graduate-program application (eval case `g008`)
+
+At UWindsor "apply to graduate" means applying to receive a degree. Article 308, which
+covers cancelling that application, was retrieved first, but the model read "graduate" as a
+noun and answered with the steps for withdrawing an admission application. Two general
+prompt rules did not fix it. Prompt rule 3c, which states the university's meaning of the
+phrase, did. Two measurement bugs hid the fix at first: the model typeset the phone number
+with non-breaking hyphens, so the exact-match check failed, and the judge made the same
+misreading the model used to. Answers are now normalized before they are shown or checked,
+and the case carries its intended reading for the judge. Passed 10 of 10 runs and was judged
+correct.
