@@ -34,7 +34,7 @@ async def create_pool(
         # connections that sit idle, and asyncpg does not find out until it hands one to a
         # query, which then dies mid-statement with ConnectionDoesNotExistError.
         max_inactive_connection_lifetime=60.0,
-        # A dead connection can still be handed out inside the race window above. One
-        # retry on acquire turns a user-visible 500 into an invisible reconnect.
+        # Bounds a statement sent down a half-closed connection, which otherwise waits on
+        # the TCP timeout. It does not retry; see KNOWN_ISSUES.md, issue 6.
         command_timeout=60.0,
     )

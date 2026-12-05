@@ -33,7 +33,7 @@ jobs:
     # Holds the database and Cohere credentials. The job has to name the environment or the
     # secrets are not injected.
     environment: prod
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     defaults:
       run:
@@ -59,9 +59,9 @@ jobs:
       RERANK_RETRY_BUDGET_S: "120"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version-file: backend/.python-version
 
@@ -117,7 +117,7 @@ jobs:
 
       - name: Keep the evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: refresh-logs
           path: |

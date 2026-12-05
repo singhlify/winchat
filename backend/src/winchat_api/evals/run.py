@@ -86,16 +86,15 @@ class KnownFailure:
 
 # The gate requires reality to match these declarations exactly, so a new failure, a fixed
 # one, and a flaky one drifting out of its band all break the build.
-KNOWN_DETERMINISTIC_FAILURES = {
-    "g004": KnownFailure(
-        "corpus conflict, a_id 594 and 604 give different graduate deadlines",
-        # Measured at 2/10 on 2026-08-12. The band is wide because 10 runs pins a rate
-        # only loosely: the 95% Wilson interval on 2/10 runs from 6% to 51%.
-        runs=10,
-        min_rate=0.0,
-        max_rate=0.6,
+KNOWN_DETERMINISTIC_FAILURES: dict[str, KnownFailure] = {
+    "g008": KnownFailure(
+        "Reads 'applied to graduate' as a graduate-program application and follows the "
+        "admission-withdrawal article, though the graduation article ranks first. Failed "
+        "all 4 runs on openai/gpt-oss-120b. KNOWN_ISSUES.md, issue 7."
     ),
-    "g005": KnownFailure("procedural answer drops the named UI element"),
+    # g004 (conflicting graduate deadlines) and g005 (dropped UI element name) were declared
+    # here until 2026-12. Both passed every run against openai/gpt-oss-120b once the prompt
+    # surfaced conflicts and kept named elements: g004 10 of 10 in each of two runs.
 }
 
 

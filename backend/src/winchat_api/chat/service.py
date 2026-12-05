@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import asyncpg
 
+from winchat_api.chat.citations import StreamingCitationNormalizer, normalize_citations
 from winchat_api.chat.context import Citation, build_context
 from winchat_api.chat.prompts import (
     NO_CONTEXT_MESSAGE,
@@ -142,8 +143,12 @@ async def stream_answer(llm: ChatProvider, plan: AnswerPlan) -> AsyncIterator[st
         yield NO_CONTEXT_MESSAGE
         return
 
+    citations = StreamingCitationNormalizer()
     async for token in llm.stream(plan.messages, temperature=0.0, max_tokens=ANSWER_MAX_TOKENS):
-        yield token
+        if text := citations.feed(token):
+            yield text
+    if tail := citations.flush():
+        yield tail
 
 
 @dataclass
@@ -183,7 +188,7 @@ async def answer_question(
     plan.timings["generate"] = round((time.perf_counter() - started) * 1000, 1)
 
     return Answer(
-        text=completion.text,
+        text=normalize_citations(completion.text),
         plan=plan,
         model=completion.model,
         prompt_tokens=completion.prompt_tokens,

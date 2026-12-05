@@ -23,11 +23,14 @@ class Settings(BaseSettings):
     cors_allow_origins: str = "http://localhost:3000"
 
     llm_provider: str = "groq"
-    llm_model: str = "qwen/qwen3.6-27b"
+    # Production tier only. Groq's preview models can be withdrawn on a few weeks' notice,
+    # which is how qwen3.6-27b took the deployment down. `python -m winchat_api.llm.check`
+    # confirms everything named here is still served.
+    llm_model: str = "openai/gpt-oss-120b"
     # A curated allowlist, not everything the provider serves. Exposing weak models makes the
     # product look bad for a failure that is not the pipeline's, and an unvalidated model name
     # from a client is an open proxy to whatever the provider will bill for.
-    llm_allowed_models: str = "qwen/qwen3.6-27b,openai/gpt-oss-120b,openai/gpt-oss-20b"
+    llm_allowed_models: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
     llm_timeout_s: float = 30.0
     # Providers meter by tokens per minute and Groq's free tier is low enough to hit. How
     # long to wait is a per-caller decision: a user watching a chat box gets seconds.
@@ -96,10 +99,12 @@ class Settings(BaseSettings):
     # --- evaluation --- Pinned separately from the app model. Users may pick any model; a
     # quality claim is only coherent if it names one, so the eval always runs against this
     # one.
-    eval_model: str = "qwen/qwen3.6-27b"
+    eval_model: str = "openai/gpt-oss-120b"
     # A different model family from the generator on purpose, models prefer their own
-    # outputs, and a same-family judge inflates every score it produces.
-    eval_judge_model: str = "openai/gpt-oss-120b"
+    # outputs, and a same-family judge inflates every score it produces. Groq's only other
+    # families are in preview, which is acceptable here: a withdrawn judge stops the eval,
+    # not the product, and the model check names the replacement candidates.
+    eval_judge_model: str = "qwen/qwen3.8-27b"
     # Low on purpose: the whole suite against one model exceeds Groq's free-tier
     # tokens-per-minute budget, so concurrency mostly buys retries, not speed.
     eval_concurrency: int = 2

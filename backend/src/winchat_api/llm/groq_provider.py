@@ -9,10 +9,20 @@ from groq import APIError, AsyncGroq
 from winchat_api.llm.base import ChatProvider, Completion, Message, ProviderError
 from winchat_api.llm.retry import with_rate_limit_retry
 
-# Reasoning models put their chain of thought in `content` unless told otherwise. "hidden"
-# drops it server-side, which beats stripping <think> out of a stream. It still costs
-# completion tokens, so every max_tokens here has to leave room for it.
-REASONING_FORMAT = "hidden"
+
+def reasoning_params(model: str) -> dict[str, object]:
+    """Keep chain of thought out of `content`, using the parameter each model family accepts.
+
+    Qwen takes `reasoning_format="hidden"`. gpt-oss rejects `reasoning_format` and takes
+    `include_reasoning=False` instead. Non-reasoning models get neither. Hidden reasoning
+    still costs completion tokens, so every max_tokens has to leave room for it.
+    """
+    name = model.lower()
+    if name.startswith("openai/gpt-oss"):
+        return {"include_reasoning": False}
+    if name.startswith("qwen/"):
+        return {"reasoning_format": "hidden"}
+    return {}
 
 
 class GroqChatProvider(ChatProvider):
@@ -54,7 +64,7 @@ class GroqChatProvider(ChatProvider):
                     messages=self._to_payload(messages),
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    reasoning_format=REASONING_FORMAT,
+                    **reasoning_params(self.model),
                     **extra,
                 ),
                 budget_s=self._retry_budget_s,
@@ -89,7 +99,7 @@ class GroqChatProvider(ChatProvider):
                     temperature=temperature,
                     max_tokens=max_tokens,
                     stream=True,
-                    reasoning_format=REASONING_FORMAT,
+                    **reasoning_params(self.model),
                 ),
                 budget_s=self._retry_budget_s,
                 label=f"groq/{self.model}",

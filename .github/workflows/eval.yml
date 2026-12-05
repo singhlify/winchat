@@ -5,7 +5,7 @@ name: Eval gate
 #
 # Separate from CI on purpose:
 #   * it needs secrets, so it cannot run on fork pull requests;
-#   * it spends model tokens, so it should not run on every push to a branch;
+#   * it spends model tokens, so on pull requests it waits for the `run-evals` label;
 #   * it is slow. Groq's free tier meters by tokens per minute, and the suite deliberately
 #     waits that budget out rather than failing.
 #
@@ -19,12 +19,22 @@ name: Eval gate
 
 on:
   pull_request:
+    # On a pull request the suite runs only once the `run-evals` label is on it. Groq's
+    # free tier allows the judge about two full runs a day, and running on every push to a
+    # branch spent that in under two hours. Adding the label runs it; later pushes to a
+    # labelled PR run it again.
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "backend/**"
       - ".github/workflows/eval.yml"
   schedule:
     - cron: "0 7 * * 1" # Mondays, to catch drift from corpus refreshes
   workflow_dispatch:
+    inputs:
+      tier1:
+        description: "Deterministic checks only, no judge (does not spend the judge's daily quota)"
+        type: boolean
+        default: false
 
 concurrency:
   group: eval-${{ github.ref }}
@@ -32,6 +42,9 @@ concurrency:
 
 jobs:
   eval:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'run-evals')
     runs-on: ubuntu-latest
     # The credentials live in the `prod` environment rather than at repository level, so
     # the job has to name it. Environment secrets are injected only into jobs that do.
@@ -61,7 +74,7 @@ jobs:
       RERANK_RETRY_BUDGET_S: "120"
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v7
         with:
@@ -70,12 +83,22 @@ jobs:
 
       - run: uv sync --locked
 
+      # Fails in seconds, with the list Groq actually serves, when a model has been retired.
+      # Without it a retirement surfaces as a 404 on the first case.
+      - name: Check the configured models are served
+        run: uv run python -m winchat_api.llm.check
+
       - name: Run the eval suite
-        run: uv run python -m winchat_api.evals.run --json eval-report.json
+        run: uv run python -m winchat_api.evals.run --json eval-report.json ${{ inputs.tier1 && '--tier1' || '' }}
+
+      # Also in the log, so the numbers can be read without downloading the artifact.
+      - name: Print the report
+        if: always()
+        run: test -f eval-report.json && cat eval-report.json || echo "no report was written"
 
       - name: Publish the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eval-report
           path: backend/eval-report.json

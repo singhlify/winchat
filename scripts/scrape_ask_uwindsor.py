@@ -8,7 +8,8 @@ detail page, caches the raw HTML, and extracts clean structured data.
 - `a_id` is the primary key. The URL slug is not stable.
 - Raw HTML is cached so re-parsing does not re-hit the server.
 - `lastmod` is stored so a refresh can re-fetch only changed answers.
-- Rate limited to about 1 request/second, with an identifying User-Agent.
+- Rate limited to about 1 request/second, with an identifying User-Agent. A 429 widens
+  the spacing and is retried with backoff instead of being recorded as a lost page.
 
 Run:  uv run python scripts/scrape_ask_uwindsor.py
 """
@@ -34,6 +35,13 @@ USER_AGENT = (
 )
 REQUEST_DELAY_S = 1.2  # be polite: ~1 request/second
 
+# The site answers bursts from CI runners with 429. Back off and retry rather than record a
+# failure: a 429 says "slow down", not "this page is gone". Retry-After wins when sent.
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+MAX_ATTEMPTS = 5
+BACKOFF_BASE_S = 10.0
+BACKOFF_MAX_S = 120.0
+
 # A scrape that lost pages must never reach the ingest. Downstream, an answer missing from
 # the file is indistinguishable from one the university unpublished, so a partial scrape
 # would read as a mass deletion. Exit non-zero instead and leave the database alone.
@@ -55,6 +63,46 @@ def fetch(url: str) -> str:
     with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (trusted host)
         charset = resp.headers.get_content_charset() or "utf-8"
         return resp.read().decode(charset, errors="replace")
+
+
+class Throttle:
+    """Spaces requests out, and widens the spacing for the rest of the run after a 429."""
+
+    def __init__(self, delay_s: float) -> None:
+        self.delay_s = delay_s
+
+    def wait(self) -> None:
+        time.sleep(self.delay_s)
+
+    def slow_down(self) -> None:
+        self.delay_s = min(self.delay_s * 1.5, 4.0)
+
+
+def _retry_after(exc: HTTPError) -> float | None:
+    value = exc.headers.get("Retry-After") if exc.headers else None
+    if value and value.strip().isdigit():
+        return float(value.strip())
+    return None
+
+
+def fetch_with_retry(url: str, throttle: Throttle, sleep=time.sleep, get=None) -> str:
+    """fetch(), retrying throttling and server errors with exponential backoff."""
+    get = get or fetch
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return get(url)
+        except HTTPError as exc:
+            if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
+                raise
+            if exc.code == 429:
+                throttle.slow_down()
+            wait = _retry_after(exc) or BACKOFF_BASE_S * 2 ** (attempt - 1)
+            sleep(min(wait, BACKOFF_MAX_S))
+        except (URLError, TimeoutError):
+            if attempt == MAX_ATTEMPTS:
+                raise
+            sleep(min(BACKOFF_BASE_S * 2 ** (attempt - 1), BACKOFF_MAX_S))
+    raise AssertionError("unreachable")
 
 
 class _AnswerTextExtractor(HTMLParser):
@@ -151,8 +199,9 @@ def main() -> int:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     ANSWERS_DIR.mkdir(parents=True, exist_ok=True)
 
+    throttle = Throttle(REQUEST_DELAY_S)
     print("fetching sitemap>>>", SITEMAP_URL)
-    sitemap_xml = fetch(SITEMAP_URL)
+    sitemap_xml = fetch_with_retry(SITEMAP_URL, throttle)
     (OUT_DIR / "sitemap.xml").write_text(sitemap_xml, encoding="utf-8")
     entries = parse_sitemap(sitemap_xml)
     print("answers listed>>>", len(entries))
@@ -166,11 +215,11 @@ def main() -> int:
             aid, url, lastmod = entry["a_id"], entry["url"], entry["lastmod"]
             canonical = f"{BASE}/app/answers/detail/a_id/{aid}"
             try:
-                html = fetch(canonical)
+                html = fetch_with_retry(canonical, throttle)
             except (HTTPError, URLError, TimeoutError) as exc:
                 print(f"  [{i}/{len(entries)}] a_id={aid} FAILED: {exc}")
                 failures.append({"a_id": aid, "url": canonical, "error": str(exc)})
-                time.sleep(REQUEST_DELAY_S)
+                throttle.wait()
                 continue
 
             (RAW_DIR / f"{aid}.html").write_text(html, encoding="utf-8")
@@ -192,7 +241,7 @@ def main() -> int:
 
             if i % 25 == 0 or i == len(entries):
                 print(f"  [{i}/{len(entries)}] a_id={aid} :: {question[:60]}")
-            time.sleep(REQUEST_DELAY_S)
+            throttle.wait()
 
     manifest = {
         "source": BASE,

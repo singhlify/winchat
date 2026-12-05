@@ -43,6 +43,7 @@ def build_context(chunks: Sequence[RetrievedChunk]) -> BuiltContext:
             )
         )
         body = "\n\n".join(chunk.content for chunk in group)
-        blocks.append(f"[{index}] {best.question}\n{body}")
+        updated = f" (updated {best.lastmod})" if best.lastmod else ""
+        blocks.append(f"[{index}] {best.question}{updated}\n{body}")
 
     return BuiltContext(text="\n\n---\n\n".join(blocks), citations=citations)

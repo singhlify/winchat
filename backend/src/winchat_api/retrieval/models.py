@@ -14,6 +14,9 @@ class RetrievedChunk:
     question: str
     content: str
     url: str
+    # The article's last published edit, YYYY-MM-DD. Lets the model say which of two
+    # disagreeing sources is newer.
+    lastmod: str | None = None
     scores: dict[str, float] = field(default_factory=dict)
 
     @property

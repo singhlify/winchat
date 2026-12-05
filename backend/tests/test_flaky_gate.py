@@ -3,19 +3,32 @@
 Generation is not reproducible even at temperature 0.0, so scoring a flaky case on one
 run measures the sample rather than the defect. These tests pin the behaviour that stops
 a lucky run from reporting a defect as fixed, which is what happened to g004.
+
+The declarations are fixtures here, so the mechanism stays tested whatever is declared in
+the live list. g004 and g005 were the real cases it was built for.
 """
 
 import pytest
 
+from winchat_api.evals import run as run_module
 from winchat_api.evals.dataset import GoldenCase
 from winchat_api.evals.metrics import DeterministicResult
 from winchat_api.evals.run import (
-    KNOWN_DETERMINISTIC_FAILURES,
     CaseOutcome,
     KnownFailure,
     _runs_for,
     build_report,
 )
+
+
+@pytest.fixture(autouse=True)
+def declared(monkeypatch) -> dict[str, KnownFailure]:
+    failures = {
+        "g004": KnownFailure("flaky conflict", runs=10, min_rate=0.0, max_rate=0.6),
+        "g005": KnownFailure("stable failure"),
+    }
+    monkeypatch.setattr(run_module, "KNOWN_DETERMINISTIC_FAILURES", failures)
+    return failures
 
 
 def _outcome(case_id: str, *, runs: int = 1, passes: int = 1) -> CaseOutcome:
@@ -64,17 +77,12 @@ def test_one_lucky_run_cannot_report_a_flaky_defect_as_fixed():
     assert "g004" in report.deterministic_failed_ids
 
 
-def test_a_flaky_case_that_gets_much_worse_also_breaks_the_build():
+def test_a_flaky_case_that_gets_much_worse_also_breaks_the_build(declared):
     """A band is an assertion in both directions, not just a ceiling."""
-    declared = KnownFailure("drifts upward", runs=10, min_rate=0.3, max_rate=0.6)
-    original = KNOWN_DETERMINISTIC_FAILURES.get("g004")
-    KNOWN_DETERMINISTIC_FAILURES["g004"] = declared
-    try:
-        report = _report([_outcome("g004", runs=10, passes=0), _outcome("g005", passes=0)])
-        assert report.gates["deterministic"] is False
-        assert "g004" in report.out_of_band
-    finally:
-        KNOWN_DETERMINISTIC_FAILURES["g004"] = original
+    declared["g004"] = KnownFailure("drifts upward", runs=10, min_rate=0.3, max_rate=0.6)
+    report = _report([_outcome("g004", runs=10, passes=0), _outcome("g005", passes=0)])
+    assert report.gates["deterministic"] is False
+    assert "g004" in report.out_of_band
 
 
 def test_an_undeclared_case_failing_even_once_is_unexpected():
@@ -114,12 +122,12 @@ def test_the_runs_override_only_affects_cases_that_already_repeat():
     assert _runs_for("g014", override=3) == 1
 
 
-def test_a_stable_known_failure_is_a_zero_width_band():
+def test_a_stable_known_failure_is_a_zero_width_band(declared):
     """g005 is declared with runs=1, so it behaves exactly as it did before."""
-    declared = KNOWN_DETERMINISTIC_FAILURES["g005"]
-    assert declared.runs == 1
-    assert declared.holds(0.0) and not declared.holds(1.0)
-    assert declared.band == "0%"
+    stable = declared["g005"]
+    assert stable.runs == 1
+    assert stable.holds(0.0) and not stable.holds(1.0)
+    assert stable.band == "0%"
 
 
 class _FakePlan:

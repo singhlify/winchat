@@ -222,3 +222,12 @@ async def test_retrieve_fuses_with_the_configured_k(monkeypatch):
     result = await _retrieve_with_stubs(monkeypatch, dense, lexical)
 
     assert result.chunks[0].chunk_id == 1
+
+
+def test_context_dates_each_source_so_conflicts_can_be_resolved():
+    """Two articles that disagree are only resolvable if the model can see which is newer."""
+    dated = _chunk(1, a_id="594")
+    dated.lastmod = "2025-03-04"
+    context = build_context([dated, _chunk(2, a_id="604")])
+    assert "[1] Question 594 (updated 2025-03-04)" in context.text
+    assert "[2] Question 604\n" in context.text

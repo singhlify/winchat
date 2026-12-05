@@ -13,8 +13,13 @@ from winchat_api.provider_budget import spend
 
 logger = logging.getLogger(__name__)
 
-_DELAY_IN_MESSAGE = re.compile(r"try again in ([0-9.]+)\s*s", re.IGNORECASE)
-MAX_DELAY_S = 65.0  # a token-per-minute window never needs longer than one minute
+# Groq writes waits as "7.5s", "14m52.512s" or "1h2m3s". Only seconds used to parse, so a
+# daily-quota 429 asking for fifteen minutes read as "no hint" and was retried on a short
+# backoff until the whole budget was gone, call after call.
+_DELAY_IN_MESSAGE = re.compile(
+    r"try again in (?:(?P<h>[0-9.]+)h)?(?:(?P<m>[0-9.]+)m(?!s))?(?:(?P<s>[0-9.]+)s)?",
+    re.IGNORECASE,
+)
 
 
 def suggested_delay(error: RateLimitError) -> float | None:
@@ -24,13 +29,14 @@ def suggested_delay(error: RateLimitError) -> float | None:
     raw = header.get("retry-after")
     if raw:
         try:
-            return min(float(raw), MAX_DELAY_S)
+            return float(raw)
         except ValueError:
             pass
 
     match = _DELAY_IN_MESSAGE.search(str(error))
-    if match:
-        return min(float(match.group(1)), MAX_DELAY_S)
+    if match and any(match.group(unit) for unit in "hms"):
+        hours, minutes, seconds = (float(match.group(unit) or 0) for unit in "hms")
+        return hours * 3600 + minutes * 60 + seconds
     return None
 
 
@@ -51,6 +57,8 @@ async def with_rate_limit_retry[T](
         except RateLimitError as exc:
             # Jitter matters: without it every concurrent worker wakes at the same instant
             # and re-exhausts the budget together.
+            # A wait longer than what is left of the budget fails now rather than retrying
+            # on a short backoff the server has already said will not work.
             delay = (suggested_delay(exc) or min(2.0**attempt, 30.0)) + random.uniform(0.25, 1.5)
             if time.monotonic() + delay > deadline:
                 logger.warning("%s rate-limited and out of retry budget (%.0fs)", label, budget_s)
