@@ -186,3 +186,25 @@ def test_the_deletion_guard_never_lets_a_small_corpus_be_emptied():
 
     with pytest.raises(MassDeletionRefused):
         _deletion_guard(["1", "2"], indexed=4, max_ratio=0.05)
+
+
+def test_a_page_that_failed_to_download_is_not_deleted():
+    """2026-12-06: a_ids 332 and 990 stayed throttled, so they were missing from
+    answers.jsonl, and the refresh deleted them although both were still live."""
+    from winchat_api.ingestion.pipeline import stale_ids
+
+    indexed = ["100", "332", "500", "990"]
+    present = {"100", "500"}
+    assert stale_ids(indexed, present, unfetched={"332", "990"}) == []
+    assert stale_ids(indexed, present, unfetched={"332"}) == ["990"]
+
+
+def test_unfetched_ids_come_from_the_scraper_manifest(tmp_path):
+    from winchat_api.ingestion.corpus import load_unfetched
+
+    corpus = tmp_path / "answers.jsonl"
+    assert load_unfetched(corpus) == set()
+    (tmp_path / "manifest.json").write_text(
+        json.dumps({"failures": [{"a_id": "332", "error": "429"}, {"a_id": 990}]})
+    )
+    assert load_unfetched(corpus) == {"332", "990"}

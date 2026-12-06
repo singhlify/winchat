@@ -78,6 +78,8 @@ async def main() -> None:
     logger.info(report.summary())
     if report.deleted_ids:
         logger.info("removed a_ids: %s", ", ".join(sorted(report.deleted_ids)))
+    if report.kept_unfetched:
+        logger.info("kept, not fetched this run: %s", ", ".join(report.kept_unfetched))
 
 
 if __name__ == "__main__":

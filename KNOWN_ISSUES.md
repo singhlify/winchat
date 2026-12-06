@@ -34,23 +34,13 @@ the same ground are both indexed and both retrievable. The answer now says so wh
 retrieved articles disagree (see resolved issue A), which makes the conflict visible but
 does not decide which article is right.
 
-## 4. The weekly refresh has never caught a real change
-
-`.github/workflows/refresh.yml` runs weekly and was verified end to end against a live
-scrape, but the corpus has not changed since it was built. From November 2026 every
-scheduled run aborted before the ingest because ask.uwindsor.ca answered the runner with
-429s and the scraper counted each one as a lost page. It now backs off and retries; the
-first scheduled run after that change is the one to check. The path where an article's
-content actually changes, gets re-embedded and replaces the old vectors has been exercised
-only by the initial ingest, not by a scheduled run.
-
-## 5. Judge-tier metrics have no interval below the aggregate
+## 4. Judge-tier metrics have no interval below the aggregate
 
 `evals/report.py` reports Wilson intervals per category, but the judge tier scores far fewer
 cases than the deterministic tier, so several per-category judge intervals span most of the
 range. They are shown rather than hidden, but they support very little.
 
-## 6. The Supabase pooler drops a connection mid-eval
+## 5. The Supabase pooler drops a connection mid-eval
 
 A full eval run died partway through with `asyncpg.exceptions.ConnectionDoesNotExistError`
 raised from a query against the Supabase connection pooler. Rerunning the same command
@@ -100,3 +90,17 @@ with non-breaking hyphens, so the exact-match check failed, and the judge made t
 misreading the model used to. Answers are now normalized before they are shown or checked,
 and the case carries its intended reading for the judge. Passed 10 of 10 runs and was judged
 correct.
+
+### D. The weekly refresh had never caught a real change
+
+From November 2026 every scheduled refresh aborted before the ingest, because
+ask.uwindsor.ca answered the runner with 429s and the scraper counted each one as a lost
+page. With backoff and retries, the 2026-12-06 run fetched 553 of 555 pages, found one
+changed article, re-embedded it and replaced its vectors, and passed the deterministic
+eval against the updated index.
+
+The same run exposed a worse bug: the two pages that stayed throttled were missing from
+`answers.jsonl`, so the ingest treated them as deleted and removed a_ids 332 and 990,
+which were still live. A page that fails to download is now read from the scraper's
+manifest and kept, and the scraper makes a second pass over failed pages after a two
+minute pause. The next refresh restores both articles.

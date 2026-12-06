@@ -54,6 +54,20 @@ def _parse_timestamp(value: str | None) -> datetime | None:
         return None
 
 
+def load_unfetched(corpus_path: Path) -> set[str]:
+    """a_ids the scraper listed in the sitemap but could not fetch this run.
+
+    Read from the manifest the scraper writes beside answers.jsonl. Absence from
+    answers.jsonl means "deleted" only for pages that were fetched or not listed at all; a
+    page that failed to download is still live, and must keep its indexed copy.
+    """
+    manifest = corpus_path.parent / "manifest.json"
+    if not manifest.exists():
+        return set()
+    failures = json.loads(manifest.read_text(encoding="utf-8")).get("failures", [])
+    return {str(failure["a_id"]) for failure in failures}
+
+
 def load_answers(path: Path) -> list[Answer]:
     """Read every answer, skipping nothing silently, a bad record raises."""
     if not path.exists():

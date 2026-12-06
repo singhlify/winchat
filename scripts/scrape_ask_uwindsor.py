@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import json
 import re
-import time
 import sys
+import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -29,10 +29,7 @@ from urllib.error import HTTPError, URLError
 
 BASE = "https://ask.uwindsor.ca"
 SITEMAP_URL = f"{BASE}/ci/sitemap/answers/page/1"
-USER_AGENT = (
-    "winchat-learning-scraper/1.0 "
-    "(personal RAG study project; contact gs130899@gmail.com)"
-)
+USER_AGENT = "winchat-learning-scraper/1.0 (personal RAG study project; contact gs130899@gmail.com)"
 REQUEST_DELAY_S = 1.2  # be polite: ~1 request/second
 
 # The site answers bursts from CI runners with 429. Back off and retry rather than record a
@@ -41,6 +38,7 @@ RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 5
 BACKOFF_BASE_S = 10.0
 BACKOFF_MAX_S = 120.0
+RETRY_PASS_PAUSE_S = 120
 
 # A scrape that lost pages must never reach the ingest. Downstream, an answer missing from
 # the file is indistinguishable from one the university unpublished, so a partial scrape
@@ -54,7 +52,7 @@ ANSWERS_DIR = OUT_DIR / "answers"
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def fetch(url: str) -> str:
@@ -210,37 +208,60 @@ def main() -> int:
     records: list[dict[str, str]] = []
     failures: list[dict[str, str]] = []
 
+    def save(entry: dict[str, str], html: str, jsonl) -> str:
+        aid = entry["a_id"]
+        (RAW_DIR / f"{aid}.html").write_text(html, encoding="utf-8")
+        question, answer_html, answer_text = parse_answer(html)
+        record = {
+            "a_id": aid,
+            "question": question,
+            "answer_text": answer_text,
+            "answer_html": answer_html,
+            "url": entry["url"],
+            "lastmod": entry["lastmod"],
+            "fetched_at": _now_iso(),
+        }
+        (ANSWERS_DIR / f"{aid}.json").write_text(
+            json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        jsonl.write(json.dumps(record, ensure_ascii=False) + "\n")
+        records.append(record)
+        return question
+
     with jsonl_path.open("w", encoding="utf-8") as jsonl:
+        failed_entries: list[dict[str, str]] = []
         for i, entry in enumerate(entries, start=1):
-            aid, url, lastmod = entry["a_id"], entry["url"], entry["lastmod"]
+            aid = entry["a_id"]
             canonical = f"{BASE}/app/answers/detail/a_id/{aid}"
             try:
                 html = fetch_with_retry(canonical, throttle)
             except (HTTPError, URLError, TimeoutError) as exc:
                 print(f"  [{i}/{len(entries)}] a_id={aid} FAILED: {exc}")
-                failures.append({"a_id": aid, "url": canonical, "error": str(exc)})
+                failed_entries.append(entry)
                 throttle.wait()
                 continue
 
-            (RAW_DIR / f"{aid}.html").write_text(html, encoding="utf-8")
-            question, answer_html, answer_text = parse_answer(html)
-            record = {
-                "a_id": aid,
-                "question": question,
-                "answer_text": answer_text,
-                "answer_html": answer_html,
-                "url": url,
-                "lastmod": lastmod,
-                "fetched_at": _now_iso(),
-            }
-            (ANSWERS_DIR / f"{aid}.json").write_text(
-                json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
-            jsonl.write(json.dumps(record, ensure_ascii=False) + "\n")
-            records.append(record)
-
+            question = save(entry, html, jsonl)
             if i % 25 == 0 or i == len(entries):
                 print(f"  [{i}/{len(entries)}] a_id={aid} :: {question[:60]}")
+            throttle.wait()
+
+        # One more pass after a cool-down. On 2026-12-06 two pages were still throttled
+        # after five attempts each, mid-run, and would have fetched fine minutes later.
+        if failed_entries:
+            print(f"retrying>>> {len(failed_entries)} failed pages after {RETRY_PASS_PAUSE_S}s")
+            time.sleep(RETRY_PASS_PAUSE_S)
+        for entry in failed_entries:
+            aid = entry["a_id"]
+            canonical = f"{BASE}/app/answers/detail/a_id/{aid}"
+            try:
+                html = fetch_with_retry(canonical, throttle)
+            except (HTTPError, URLError, TimeoutError) as exc:
+                print(f"  retry a_id={aid} FAILED again: {exc}")
+                failures.append({"a_id": aid, "url": canonical, "error": str(exc)})
+            else:
+                save(entry, html, jsonl)
+                print(f"  retry a_id={aid} recovered")
             throttle.wait()
 
     manifest = {

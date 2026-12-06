@@ -2,7 +2,7 @@
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -10,7 +10,7 @@ import asyncpg
 
 from winchat_api.embeddings.base import EmbeddingProvider
 from winchat_api.ingestion.chunking import Chunk, chunk_answer
-from winchat_api.ingestion.corpus import Answer, load_answers
+from winchat_api.ingestion.corpus import Answer, load_answers, load_unfetched
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +28,8 @@ class IngestionReport:
     embedding_calls: int = 0
     duration_s: float = 0.0
     deleted_ids: list[str] = field(default_factory=list)
+    # Indexed answers the scraper could not fetch this run. Kept, not deleted.
+    kept_unfetched: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
         return (
@@ -160,6 +162,15 @@ async def _reconcile_deletions(
         logger.info("removed %d answers no longer in the corpus", len(rows))
 
 
+def stale_ids(indexed: Iterable[str], present: set[str], unfetched: set[str]) -> list[str]:
+    """Indexed answers to delete: gone from the corpus, and not just failed to download.
+
+    On 2026-12-06 two pages stayed throttled through every retry, were missing from
+    answers.jsonl, and were deleted from the index although both were still live.
+    """
+    return [a_id for a_id in indexed if a_id not in present and a_id not in unfetched]
+
+
 async def ingest(
     *,
     pool: asyncpg.Pool,
@@ -194,7 +205,9 @@ async def ingest(
     # Checked before any embedding or writing, so a truncated corpus costs nothing and
     # changes nothing. A --limit run only ever sees part of the corpus, so it never deletes
     # and never needs the guard.
-    stale = [a_id for a_id in state if a_id not in {answer.a_id for answer in answers}]
+    unfetched = load_unfetched(corpus_path)
+    stale = stale_ids(state, {answer.a_id for answer in answers}, unfetched)
+    report.kept_unfetched = sorted(a_id for a_id in state if a_id in unfetched)
     if limit is None:
         _deletion_guard(stale, len(state), max_deletion_ratio)
 
