@@ -26,6 +26,13 @@ Every case in the golden set is answerable from a single article. A question nee
 articles combined is not handled, and the suite does not currently contain a case that
 proves the failure.
 
+Status (2026-12-07): open. A fair multi-hop case needs two related articles read end to end
+and an expected answer written from both, and the December fixes were made without read
+access to the corpus outside CI. The next step is to add three two-article cases (for
+example, a deadline from one article and the procedure it applies to from another) and run
+them. Only if they fail is query decomposition worth building: split the question into
+sub-questions, retrieve for each, and merge the results inside the six-source budget.
+
 ## 3. Superseded articles are not detected
 
 The corpus has no notion of an article replacing another. Ingestion reconciles deletions
@@ -39,6 +46,12 @@ does not decide which article is right.
 `evals/report.py` reports Wilson intervals per category, but the judge tier scores far fewer
 cases than the deterministic tier, so several per-category judge intervals span most of the
 range. They are shown rather than hidden, but they support very little.
+
+Status (2026-12-07): open, and bounded by cost rather than code. The fix is more judged
+cases, written from the corpus like the existing ones. Each costs two judge calls, roughly
+3,800 judge tokens, and Groq's free tier allows the judge 200,000 tokens a day, so about 50
+cases is the most a once-a-day full run can carry. At 50 cases a perfect score has a 95%
+Wilson lower bound of 92.9%, against 87.1% at today's 26.
 
 ## 5. The Supabase pooler drops a connection mid-eval
 
@@ -61,6 +74,10 @@ way exits non-zero and reads as a quality regression rather than an infrastructu
 Anyone acting on a red eval job should confirm the failure is a scored case before treating
 it as one. A single retry is not a fix and has not been added, because retrying an
 undiagnosed connection fault would hide the frequency that would tell us what it is.
+
+Measured since: 0 occurrences in 8 completed eval runs and 2 corpus refreshes between
+2026-12-02 and 2026-12-07. Still undiagnosed; the count is kept here so a recurrence can be
+weighed against it.
 
 ## Resolved
 
